@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="دریافت ویدئو از پست‌ها و ریلزهای عمومی اینستاگرام">
+  <title>دانلود از اینستاگرام</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page">
+    <section class="panel">
+      <div class="brand-icon" aria-hidden="true">◎</div>
+      <p class="eyebrow">ابزار آنلاین</p>
+      <h1>دانلود از اینستاگرام</h1>
+      <p class="intro">لینک پست یا ریلز عمومی را وارد کنید تا فایل ویدئویی دریافت شود.</p>
+
+      <form id="downloadForm">
+        <label for="postUrl">لینک پست اینستاگرام</label>
+        <div class="input-wrap">
+          <input id="postUrl" name="url" type="url" inputmode="url"
+                 placeholder="https://www.instagram.com/reel/..." required
+                 autocomplete="url">
+          <button type="button" id="pasteBtn" class="paste-btn">چسباندن</button>
+        </div>
+        <button id="downloadBtn" class="download-btn" type="submit">
+          <span class="btn-label">دریافت ویدئو</span>
+          <span class="btn-icon" aria-hidden="true">↓</span>
+        </button>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <p class="footnote">فقط لینک‌های عمومی و محتوایی را دریافت کنید که اجازه ذخیره آن را دارید. رمز اینستاگرام خود را در این صفحه وارد نکنید.</p>
+    </section>
+    <footer>طراحی واکنش‌گرا برای موبایل و کامپیوتر</footer>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
