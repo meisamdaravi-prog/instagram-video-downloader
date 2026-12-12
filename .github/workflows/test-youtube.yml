@@ -1,5 +1,5 @@
 
-name: Test YouTube Access with PO Token
+name: Test YouTube PO Token - MWEB
 
 on:
   workflow_dispatch:
@@ -9,9 +9,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -22,7 +19,7 @@ jobs:
         with:
           deno-version: "2.x"
 
-      - name: Install yt-dlp and PO Token plugin
+      - name: Install yt-dlp and plugin
         run: |
           python -m pip install --upgrade "yt-dlp[default]" bgutil-ytdlp-pot-provider
 
@@ -30,18 +27,26 @@ jobs:
         run: |
           git clone --depth 1 --single-branch --branch 2.0.2 \
             https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git \
-            "$GITHUB_WORKSPACE/bgutil-ytdlp-pot-provider"
+            "$RUNNER_TEMP/bgutil-provider"
 
-          cd "$GITHUB_WORKSPACE/bgutil-ytdlp-pot-provider/server"
-
+          cd "$RUNNER_TEMP/bgutil-provider/server"
           deno install --allow-scripts=npm:canvas --frozen
 
-      - name: Test YouTube video with PO Token
+      - name: Test public YouTube video
         run: |
           yt-dlp \
             --simulate \
             --verbose \
             --no-playlist \
-            --extractor-args "youtube:player-client=mweb,tv,web_safari" \
-            --extractor-args "youtubepot-bgutilscript:server_home=$GITHUB_WORKSPACE/bgutil-ytdlp-pot-provider/server" \
-            "https://www.youtube.com/watch?v=YVsoJnHK0ow"
+            --extractor-args "youtube:player-client=mweb" \
+            --extractor-args "youtubepot-bgutilscript:server_home=$RUNNER_TEMP/bgutil-provider/server" \
+            "https://www.youtube.com/watch?v=jNQXAC9IVRw" \
+            2>&1 | tee "$RUNNER_TEMP/youtube-test.log"
+
+      - name: Preserve diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-po-token-log
+          path: ${{ runner.temp }}/youtube-test.log
+          if-no-files-found: ignore
