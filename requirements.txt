@@ -1,4 +1,5 @@
 
 Flask>=3.0,<4.0
 yt-dlp[default]
+bgutil-ytdlp-pot-provider==2.0.2
 gunicorn>=22.0,<24.0
