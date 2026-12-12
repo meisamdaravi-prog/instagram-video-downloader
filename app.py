@@ -324,17 +324,29 @@ def download_video():
         f"{platform}_%(id)s.%(ext)s"
     )
 
+    # yt-dlp configuration
     options = {
         "format": "best[ext=mp4]/best",
         "outtmpl": output_template,
         "noplaylist": True,
-        "quiet": True,
-        "no_warnings": True,
+
+        # Diagnostic logging
+        "quiet": False,
+        "no_warnings": False,
+        "verbose": True,
+
         "socket_timeout": 30,
         "retries": 1,
         "fragment_retries": 1,
         "max_filesize": MAX_FILE_SIZE,
         "restrictfilenames": True,
+
+        # YouTube player clients
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["mweb", "tv", "web_safari"]
+            }
+        }
     }
 
     try:
@@ -413,6 +425,8 @@ def download_video():
         )
 
         message = str(exc)
+
+        logger.exception("Video download failed.")
 
         queue_report(
             visitor_ip,
