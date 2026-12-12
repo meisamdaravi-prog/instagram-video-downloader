@@ -147,10 +147,25 @@ def send_bale_report(visitor_ip, url, platform, status):
         logger.warning("Bale reporting skipped: BALE_BOT_TOKEN or BALE_CHAT_ID is not configured.")
         return
 
-    try:
-        timestamp = datetime.now(ZoneInfo("Asia/Tehran")).strftime("%Y/%m/%d - %H:%M:%S")
-    except Exception:
-        timestamp = datetime.now().astimezone().strftime("%Y/%m/%d - %H:%M:%S %Z")
+  try:
+    iran_now = datetime.now(ZoneInfo("Asia/Tehran"))
+
+    jy, jm, jd = gregorian_to_jalali(
+        iran_now.year,
+        iran_now.month,
+        iran_now.day
+    )
+
+    timestamp = (
+        f"{jy:04d}/{jm:02d}/{jd:02d}"
+        f" - {iran_now.strftime('%H:%M:%S')}"
+    )
+
+except Exception:
+    logger.exception("Could not convert Tehran date to Jalali.")
+    timestamp = datetime.now(ZoneInfo("Asia/Tehran")).strftime(
+        "%Y-%m-%d - %H:%M:%S"
+    )
 
     platform_fa = {"instagram": "اینستاگرام", "youtube": "یوتیوب", "unknown": "نامشخص"}.get(platform, "نامشخص")
     safe_url = url if url else "(لینکی ارسال نشده)"
