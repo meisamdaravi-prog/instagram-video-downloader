@@ -28,7 +28,7 @@ app.wsgi_app = ProxyFix(
 )
 
 ALLOWED_ORIGIN = os.environ.get("ALLOWED_ORIGIN", "").rstrip("/")
-MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MB
+MAX_FILE_SIZE = 500 * 1024 * 1024  # 500 MB
 
 INSTAGRAM_HOSTS = {
     "instagram.com",
@@ -450,7 +450,7 @@ def download_video():
             or "file is larger" in message.lower()
         ):
             user_message = (
-                "حجم ویدئو بیشتر از سقف ۱۰۰ مگابایت است."
+                "حجم ویدئو بیشتر از سقف ۵۰۰ مگابایت است."
             )
 
         else:
