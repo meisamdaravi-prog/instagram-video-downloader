@@ -342,11 +342,7 @@ def download_video():
         "restrictfilenames": True,
 
         # YouTube player clients
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["mweb", "tv", "web_safari"]
-            }
-        }
+       
     }
 
     try:
