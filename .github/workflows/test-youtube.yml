@@ -1,5 +1,5 @@
 
-name: Test YouTube Access
+name: Test YouTube Access with PO Token
 
 on:
   workflow_dispatch:
@@ -7,7 +7,11 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -15,12 +19,29 @@ jobs:
 
       - name: Set up Deno
         uses: denoland/setup-deno@v2
+        with:
+          deno-version: "2.x"
 
-      - name: Install yt-dlp
+      - name: Install yt-dlp and PO Token plugin
         run: |
-          python -m pip install --upgrade "yt-dlp[default]"
+          python -m pip install --upgrade "yt-dlp[default]" bgutil-ytdlp-pot-provider
 
-      - name: Test public YouTube video
-        continue-on-error: true
+      - name: Install bgutil script provider
         run: |
-          yt-dlp --simulate --verbose --no-playlist "https://www.youtube.com/watch?v=YVsoJnHK0ow"
+          git clone --depth 1 --single-branch --branch 2.0.2 \
+            https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git \
+            "$GITHUB_WORKSPACE/bgutil-ytdlp-pot-provider"
+
+          cd "$GITHUB_WORKSPACE/bgutil-ytdlp-pot-provider/server"
+
+          deno install --allow-scripts=npm:canvas --frozen
+
+      - name: Test YouTube video with PO Token
+        run: |
+          yt-dlp \
+            --simulate \
+            --verbose \
+            --no-playlist \
+            --extractor-args "youtube:player-client=mweb,tv,web_safari" \
+            --extractor-args "youtubepot-bgutilscript:server_home=$GITHUB_WORKSPACE/bgutil-ytdlp-pot-provider/server" \
+            "https://www.youtube.com/watch?v=YVsoJnHK0ow"
