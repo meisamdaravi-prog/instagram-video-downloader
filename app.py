@@ -1,3 +1,4 @@
+
 import os
 import re
 import glob
@@ -15,21 +16,44 @@ from flask import Flask, request, jsonify, send_file, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 import yt_dlp
 
+
 app = Flask(__name__)
-# Render is behind one trusted reverse proxy. This enables request.remote_addr
-# to use the visitor IP forwarded by Render rather than Render's proxy IP.
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+# Render is behind one trusted reverse proxy.
+app.wsgi_app = ProxyFix(
+    app.wsgi_app,
+    x_for=1,
+    x_proto=1,
+    x_host=1
+)
 
 ALLOWED_ORIGIN = os.environ.get("ALLOWED_ORIGIN", "").rstrip("/")
 MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MB
 
-INSTAGRAM_HOSTS = {"instagram.com", "www.instagram.com", "m.instagram.com"}
-INSTAGRAM_PATH = re.compile(r"^/(p|reel|reels|tv)/[A-Za-z0-9_-]+/?$")
-YOUTUBE_HOSTS = {
-    "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
-    "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com",
+INSTAGRAM_HOSTS = {
+    "instagram.com",
+    "www.instagram.com",
+    "m.instagram.com"
 }
-YOUTUBE_ID_PATH = re.compile(r"^/(shorts|live|embed)/[A-Za-z0-9_-]+/?$")
+
+INSTAGRAM_PATH = re.compile(
+    r"^/(p|reel|reels|tv)/[A-Za-z0-9_-]+/?$"
+)
+
+YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtu.be",
+    "www.youtu.be",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com",
+}
+
+YOUTUBE_ID_PATH = re.compile(
+    r"^/(shorts|live|embed)/[A-Za-z0-9_-]+/?$"
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("downloader")
@@ -38,11 +62,13 @@ logger = logging.getLogger("downloader")
 @app.after_request
 def add_cors_headers(response):
     origin = request.headers.get("Origin", "").rstrip("/")
+
     if ALLOWED_ORIGIN and origin == ALLOWED_ORIGIN:
         response.headers["Access-Control-Allow-Origin"] = ALLOWED_ORIGIN
         response.headers["Vary"] = "Origin"
         response.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS, GET"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+
     return response
 
 
@@ -51,52 +77,9 @@ def index():
     return render_template("index.html")
 
 
-def detect_platform(raw_url):
-    """Return instagram, youtube, or unknown based on the URL hostname."""
-    if not isinstance(raw_url, str) or len(raw_url) > 2048:
-        return "unknown"
-    try:
-        parsed = urlparse(raw_url.strip())
-        host = (parsed.hostname or "").lower().rstrip(".")
-        if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port:
-            return "unknown"
-    except ValueError:
-        return "unknown"
-
-    if host in INSTAGRAM_HOSTS:
-        return "instagram"
-    if host in YOUTUBE_HOSTS:
-        return "youtube"
-    return "unknown"
-
-
-def validate_url(raw_url, platform):
-    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
-        return False
-    try:
-        parsed = urlparse(raw_url.strip())
-        host = (parsed.hostname or "").lower().rstrip(".")
-        if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port:
-            return False
-    except ValueError:
-        return False
-
-    if platform == "instagram":
-        return host in INSTAGRAM_HOSTS and bool(INSTAGRAM_PATH.match(parsed.path))
-
-    if platform == "youtube":
-        if host not in YOUTUBE_HOSTS:
-            return False
-        if host in {"youtu.be", "www.youtu.be"}:
-            return bool(re.fullmatch(r"/[A-Za-z0-9_-]{6,}/?", parsed.path))
-        if parsed.path == "/watch":
-            video_id = parse_qs(parsed.query).get("v", [""])[0]
-            return bool(re.fullmatch(r"[A-Za-z0-9_-]{6,}", video_id))
-        return bool(YOUTUBE_ID_PATH.match(parsed.path))
-
-    return False
-
 def gregorian_to_jalali(gy, gm, gd):
+    """Convert Gregorian date to Jalali date."""
+
     g_days_in_month = [
         0, 31, 59, 90, 120, 151,
         181, 212, 243, 273, 304, 334
@@ -139,36 +122,123 @@ def gregorian_to_jalali(gy, gm, gd):
         jd = 1 + (days - 186) % 30
 
     return jy, jm, jd
+
+
+def detect_platform(raw_url):
+    """Return instagram, youtube, or unknown based on URL hostname."""
+
+    if not isinstance(raw_url, str) or len(raw_url) > 2048:
+        return "unknown"
+
+    try:
+        parsed = urlparse(raw_url.strip())
+        host = (parsed.hostname or "").lower().rstrip(".")
+
+        if (
+            parsed.scheme != "https"
+            or parsed.username
+            or parsed.password
+            or parsed.port
+        ):
+            return "unknown"
+
+    except ValueError:
+        return "unknown"
+
+    if host in INSTAGRAM_HOSTS:
+        return "instagram"
+
+    if host in YOUTUBE_HOSTS:
+        return "youtube"
+
+    return "unknown"
+
+
+def validate_url(raw_url, platform):
+    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
+        return False
+
+    try:
+        parsed = urlparse(raw_url.strip())
+        host = (parsed.hostname or "").lower().rstrip(".")
+
+        if (
+            parsed.scheme != "https"
+            or parsed.username
+            or parsed.password
+            or parsed.port
+        ):
+            return False
+
+    except ValueError:
+        return False
+
+    if platform == "instagram":
+        return (
+            host in INSTAGRAM_HOSTS
+            and bool(INSTAGRAM_PATH.match(parsed.path))
+        )
+
+    if platform == "youtube":
+        if host not in YOUTUBE_HOSTS:
+            return False
+
+        if host in {"youtu.be", "www.youtu.be"}:
+            return bool(
+                re.fullmatch(r"/[A-Za-z0-9_-]{6,}/?", parsed.path)
+            )
+
+        if parsed.path == "/watch":
+            video_id = parse_qs(parsed.query).get("v", [""])[0]
+            return bool(
+                re.fullmatch(r"[A-Za-z0-9_-]{6,}", video_id)
+            )
+
+        return bool(YOUTUBE_ID_PATH.match(parsed.path))
+
+    return False
+
+
 def send_bale_report(visitor_ip, url, platform, status):
-    """Best-effort report; runs in a daemon thread and never blocks a download."""
+    """Send a best-effort usage report to Bale."""
+
     token = os.environ.get("BALE_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("BALE_CHAT_ID", "").strip()
+
     if not token or not chat_id:
-        logger.warning("Bale reporting skipped: BALE_BOT_TOKEN or BALE_CHAT_ID is not configured.")
+        logger.warning(
+            "Bale reporting skipped: configuration is missing."
+        )
         return
 
-  try:
-    iran_now = datetime.now(ZoneInfo("Asia/Tehran"))
+    try:
+        iran_now = datetime.now(ZoneInfo("Asia/Tehran"))
 
-    jy, jm, jd = gregorian_to_jalali(
-        iran_now.year,
-        iran_now.month,
-        iran_now.day
-    )
+        jy, jm, jd = gregorian_to_jalali(
+            iran_now.year,
+            iran_now.month,
+            iran_now.day
+        )
 
-    timestamp = (
-        f"{jy:04d}/{jm:02d}/{jd:02d}"
-        f" - {iran_now.strftime('%H:%M:%S')}"
-    )
+        timestamp = (
+            f"{jy:04d}/{jm:02d}/{jd:02d}"
+            f" - {iran_now.strftime('%H:%M:%S')}"
+        )
 
-except Exception:
-    logger.exception("Could not convert Tehran date to Jalali.")
-    timestamp = datetime.now(ZoneInfo("Asia/Tehran")).strftime(
-        "%Y-%m-%d - %H:%M:%S"
-    )
+    except Exception:
+        logger.exception("Could not convert Tehran date to Jalali.")
 
-    platform_fa = {"instagram": "اینستاگرام", "youtube": "یوتیوب", "unknown": "نامشخص"}.get(platform, "نامشخص")
+        iran_now = datetime.now(ZoneInfo("Asia/Tehran"))
+        timestamp = iran_now.strftime("%Y-%m-%d - %H:%M:%S")
+
+    platform_fa = {
+        "instagram": "اینستاگرام",
+        "youtube": "یوتیوب",
+        "unknown": "نامشخص"
+    }.get(platform, "نامشخص")
+
     safe_url = url if url else "(لینکی ارسال نشده)"
+
     message = (
         "گزارش استفاده از دانلودر moozif.ir\n"
         f"IP کاربر: {visitor_ip or 'نامشخص'}\n"
@@ -179,42 +249,81 @@ except Exception:
     )
 
     endpoint = f"https://tapi.bale.ai/bot{token}/sendMessage"
-    payload = json.dumps({"chat_id": chat_id, "text": message}, ensure_ascii=False).encode("utf-8")
-    req = URLRequest(endpoint, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+
+    payload = json.dumps(
+        {
+            "chat_id": chat_id,
+            "text": message
+        },
+        ensure_ascii=False
+    ).encode("utf-8")
+
+    req = URLRequest(
+        endpoint,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+
     try:
         with urlopen(req, timeout=4) as response:
             response.read()
+
     except Exception as exc:
-        # Do not log the request URL because it contains the bot token.
-        logger.warning("Bale report could not be sent: %s", type(exc).__name__)
+        # Never log the request URL because it contains the bot token.
+        logger.warning(
+            "Bale report could not be sent: %s",
+            type(exc).__name__
+        )
 
 
 def queue_report(visitor_ip, url, platform, status):
     thread = threading.Thread(
         target=send_bale_report,
         args=(visitor_ip, url, platform, status),
-        daemon=True,
+        daemon=True
     )
+
     thread.start()
 
 
 @app.route("/api/download", methods=["POST", "OPTIONS"])
 def download_video():
+
     if request.method == "OPTIONS":
         return ("", 204)
 
     visitor_ip = request.remote_addr or "نامشخص"
+
     data = request.get_json(silent=True) or {}
     raw_url = data.get("url", "")
+
     url = raw_url.strip() if isinstance(raw_url, str) else ""
+
     platform = detect_platform(url)
 
     if not validate_url(url, platform):
-        queue_report(visitor_ip, url, platform, "ناموفق - لینک نامعتبر یا پشتیبانی‌نشده")
-        return jsonify(error="لطفاً لینک معتبر یک ویدئوی عمومی از اینستاگرام یا یوتیوب وارد کنید."), 400
 
-    workdir = tempfile.mkdtemp(prefix=f"{platform}_dl_")
-    output_template = os.path.join(workdir, f"{platform}_%(id)s.%(ext)s")
+        queue_report(
+            visitor_ip,
+            url,
+            platform,
+            "ناموفق - لینک نامعتبر یا پشتیبانی‌نشده"
+        )
+
+        return jsonify(
+            error="لطفاً لینک معتبر یک ویدئوی عمومی از اینستاگرام یا یوتیوب وارد کنید."
+        ), 400
+
+    workdir = tempfile.mkdtemp(
+        prefix=f"{platform}_dl_"
+    )
+
+    output_template = os.path.join(
+        workdir,
+        f"{platform}_%(id)s.%(ext)s"
+    )
+
     options = {
         "format": "best[ext=mp4]/best",
         "outtmpl": output_template,
@@ -233,44 +342,109 @@ def download_video():
             info = ydl.extract_info(url, download=True)
 
         candidates = [
-            path for path in glob.glob(os.path.join(workdir, "*"))
-            if os.path.isfile(path) and not path.endswith((".part", ".ytdl"))
+            path
+            for path in glob.glob(os.path.join(workdir, "*"))
+            if (
+                os.path.isfile(path)
+                and not path.endswith((".part", ".ytdl"))
+            )
         ]
+
         if not candidates:
             raise RuntimeError("فایل ویدئو دریافت نشد.")
 
-        file_path = max(candidates, key=os.path.getsize)
+        file_path = max(
+            candidates,
+            key=os.path.getsize
+        )
+
         size = os.path.getsize(file_path)
+
         if size <= 0 or size > MAX_FILE_SIZE:
             raise RuntimeError("حجم فایل قابل قبول نیست.")
 
-        media_id = re.sub(r"[^A-Za-z0-9_-]", "", str(info.get("id", "video")))[:40] or "video"
+        media_id = re.sub(
+            r"[^A-Za-z0-9_-]",
+            "",
+            str(info.get("id", "video"))
+        )[:40] or "video"
+
         extension = os.path.splitext(file_path)[1].lower()
-        download_name = f"{platform}_{media_id}{extension}"
-        mimetype = "video/mp4" if extension == ".mp4" else "application/octet-stream"
+
+        download_name = (
+            f"{platform}_{media_id}{extension}"
+        )
+
+        mimetype = (
+            "video/mp4"
+            if extension == ".mp4"
+            else "application/octet-stream"
+        )
 
         response = send_file(
             file_path,
             as_attachment=True,
             download_name=download_name,
             mimetype=mimetype,
-            conditional=True,
+            conditional=True
         )
-        response.call_on_close(lambda: shutil.rmtree(workdir, ignore_errors=True))
-        queue_report(visitor_ip, url, platform, "موفق - فایل روی سرور آماده ارسال شد")
+
+        response.call_on_close(
+            lambda: shutil.rmtree(
+                workdir,
+                ignore_errors=True
+            )
+        )
+
+        queue_report(
+            visitor_ip,
+            url,
+            platform,
+            "موفق - فایل روی سرور آماده ارسال شد"
+        )
+
         return response
 
     except Exception as exc:
-        shutil.rmtree(workdir, ignore_errors=True)
-        message = str(exc)
-        queue_report(visitor_ip, url, platform, "ناموفق - دریافت ویدئو انجام نشد")
 
-        if "login" in message.lower() or "private" in message.lower() or "not available" in message.lower():
-            user_message = "این ویدئو عمومی و قابل دریافت نیست یا سرویس مبدأ دسترسی را محدود کرده است."
-        elif "max-filesize" in message.lower() or "file is larger" in message.lower():
-            user_message = "حجم ویدئو بیشتر از سقف ۱۰۰ مگابایت است."
+        shutil.rmtree(
+            workdir,
+            ignore_errors=True
+        )
+
+        message = str(exc)
+
+        queue_report(
+            visitor_ip,
+            url,
+            platform,
+            "ناموفق - دریافت ویدئو انجام نشد"
+        )
+
+        if (
+            "login" in message.lower()
+            or "private" in message.lower()
+            or "not available" in message.lower()
+        ):
+            user_message = (
+                "این ویدئو عمومی و قابل دریافت نیست "
+                "یا سرویس مبدأ دسترسی را محدود کرده است."
+            )
+
+        elif (
+            "max-filesize" in message.lower()
+            or "file is larger" in message.lower()
+        ):
+            user_message = (
+                "حجم ویدئو بیشتر از سقف ۱۰۰ مگابایت است."
+            )
+
         else:
-            user_message = "دریافت ویدئو ناموفق بود. ممکن است سرویس مبدأ دسترسی را محدود کرده باشد؛ بعداً دوباره امتحان کنید."
+            user_message = (
+                "دریافت ویدئو ناموفق بود. ممکن است سرویس مبدأ "
+                "دسترسی را محدود کرده باشد؛ بعداً دوباره امتحان کنید."
+            )
+
         return jsonify(error=user_message), 502
 
 
@@ -281,4 +455,7 @@ def health():
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "10000"))
-    app.run(host="0.0.0.0", port=port)
+    app.run(
+        host="0.0.0.0",
+        port=port
+    )
